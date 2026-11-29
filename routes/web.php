@@ -37,6 +37,6 @@ Route::controller(ApplicationDetailController::class)->middleware('auth')->group
     Route::get('/application/{id}', 'showApplication')->middleware('can:general');
 });
 
-// Route::controller(AdminStaffAttendanceController::class)->group(function () {
-//    Route::get('/URL', 'メソッド名');
-//    Route::post('/URL', 'メソッド名');});
+Route::controller(AdminStaffAttendanceController::class)->middleware(['auth', 'can:admin'])->group(function () {
+    Route::get('/admin/attendance/list', 'index');
+});
