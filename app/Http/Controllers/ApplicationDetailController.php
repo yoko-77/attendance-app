@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AttendanceRequest;
+use App\Models\AttendanceRecord;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,29 @@ class ApplicationDetailController extends Controller
 
     public function show($id)
     {
+        if (Auth::user()->can('admin')) {
+            $attendanceRecord = AttendanceRecord::with(['user', 'breaks'])->findOrFail($id);
+            $user = $attendanceRecord->user;
+            $date = Carbon::parse($attendanceRecord->date);
+            $breaks = $attendanceRecord->breaks->sortBy('break_in')->values()->map(function ($breakTime) {
+                return [
+                    'break_in' => $this->formatTime($breakTime->break_in),
+                    'break_out' => $this->formatTime($breakTime->break_out),
+                ];
+            });
+            $data = [
+                'id' => $attendanceRecord->id,
+                'year' => $date->format('Y年'),
+                'date' => $date->format('n月j日'),
+                'clock_in' => $this->formatTime($attendanceRecord->clock_in),
+                'clock_out' => $this->formatTime($attendanceRecord->clock_out),
+                'breaks' => $breaks->toArray(),
+                'comment' => $attendanceRecord->comment,
+            ];
+
+            return view('admin.admin-detail', ['user' => $user, 'attendanceRecord' => $data]);
+        }
+
         $user = Auth::user();
         $attendanceRecord = $user->attendanceRecords()->with('breaks')->findOrFail($id);
 
@@ -81,6 +105,40 @@ class ApplicationDetailController extends Controller
 
     public function store(AttendanceRequest $request, $id)
     {
+        if (Auth::user()->can('admin')) {
+            $attendanceRecord = AttendanceRecord::with('breaks')->findOrFail($id);
+            $breaks = $attendanceRecord->breaks->sortBy('break_in')->values();
+            DB::transaction(function () use ($request, $attendanceRecord, $breaks) {
+                $attendanceRecord->update([
+                    'clock_in' => $request->input('new_clock_in'),
+                    'clock_out' => $request->input('new_clock_out') ?? $attendanceRecord->clock_out,
+                    'comment' => $request->input('comment'),
+                ]);
+
+                foreach ($request->input('new_break_in', []) as $index => $breakIn) {
+                    if ($breakIn === null) {
+                        continue;
+                    }
+
+                    $breakOut = $request->input('new_break_out.'.$index);
+                    $breakTime = $breaks->get($index);
+
+                    if ($breakTime) {
+                        $breakTime->update([
+                            'break_in' => $breakIn,
+                            'break_out' => $breakOut ?? $breakTime->break_out,
+                        ]);
+                    } else {
+                        $attendanceRecord->breaks()->create([
+                            'break_in' => $breakIn,
+                            'break_out' => $breakOut,
+                        ]);
+                    }
+                }
+            });
+
+            return redirect('/attendance/'.$attendanceRecord->id);
+        }
         $user = Auth::user();
         $attendanceRecord = $user->attendanceRecords()->with('breaks')->findOrFail($id);
 

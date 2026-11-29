@@ -25,5 +25,8 @@ class AuthServiceProvider extends ServiceProvider
         Gate::define('general', function (User $user) {
             return $user->admin_status == 0;
         });
+        Gate::define('admin', function (User $user) {
+            return $user->admin_status == 1;
+        });
     }
 }
