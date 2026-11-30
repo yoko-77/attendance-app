@@ -6,16 +6,6 @@ use App\Http\Controllers\UserAttendanceController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
-*/
 Route::get('/', function () {
     return redirect('/login');
 });
@@ -35,8 +25,11 @@ Route::controller(ApplicationDetailController::class)->middleware('auth')->group
     Route::post('/attendance/{id}', 'store');
     Route::get('/stamp_correction_request/list', 'index');
     Route::get('/application/{id}', 'showApplication')->middleware('can:general');
+    Route::get('/stamp_correction_request/approve/{id}', 'showApproval')->middleware('can:admin');
+    Route::post('/stamp_correction_request/approve/{id}', 'approve')->middleware('can:admin');
 });
-
 Route::controller(AdminStaffAttendanceController::class)->middleware(['auth', 'can:admin'])->group(function () {
     Route::get('/admin/attendance/list', 'index');
+    Route::get('/admin/staff/list', 'staffIndex');
+    Route::get('/admin/attendance/staff/{id}', 'staffAttendanceIndex');
 });

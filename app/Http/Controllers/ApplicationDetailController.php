@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AttendanceRequest;
+use App\Models\Application;
 use App\Models\AttendanceRecord;
+use App\Models\ProposalBreak;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +14,13 @@ class ApplicationDetailController extends Controller
 {
     public function index()
     {
+        if (Auth::user()->can('admin')) {
+            $applications = Application::with(['user', 'AttendanceRecord'])
+                ->orderBy('application_date', 'desc')
+                ->get();
+
+            return view('admin.admin-application-list', compact('applications'));
+        }
         $user = Auth::user();
         $applications = $user->applications()
             ->orderBy('application_date', 'desc')
@@ -101,6 +110,61 @@ class ApplicationDetailController extends Controller
         $application = Auth::user()->applications()->findOrFail($id);
 
         return $this->show($application->attendance_record_id);
+    }
+
+    public function showApproval($id)
+    {
+        $application = Application::with(['user', 'proposalBreaks', 'attendanceRecord.breaks'])->findOrFail($id);
+        $user = $application->user;
+        $attendanceRecord = $application->attendanceRecord;
+        $application->new_clock_in = $this->formatTime($application->new_clock_in);
+        $application->new_clock_out = $this->formatTime($application->new_clock_out ?? $attendanceRecord->clock_out);
+        $breaks = $attendanceRecord->breaks->sortBy('break_in')->values()->map(function ($breakTime) use ($application) {
+            $proposalBreak = $application->proposalBreaks->firstWhere('break_id', $breakTime->id);
+
+            return new ProposalBreak([
+                'break_in' => $proposalBreak?->break_in ?? $breakTime->break_in,
+                'break_out' => $proposalBreak?->break_out ?? $breakTime->break_out,
+            ]);
+        });
+        $addedBreaks = $application->proposalBreaks->whereNull('break_id');
+        $application->setRelation('proposalBreaks', $breaks->concat($addedBreaks)->values());
+
+        return view('admin.admin-application-detail', compact('application', 'user'));
+    }
+
+    public function approve($id)
+    {
+        $application = Application::with(['proposalBreaks', 'attendanceRecord.breaks'])->findOrFail($id);
+        $attendanceRecord = $application->attendanceRecord;
+        if ($application->approval_status !== '承認待ち') {
+            return redirect('/stamp_correction_request/approve/'.$application->id);
+        }
+        DB::transaction(function () use ($application, $attendanceRecord) {
+            $attendanceRecord->update([
+                'clock_in' => $application->new_clock_in,
+                'clock_out' => $application->new_clock_out ?? $attendanceRecord->clock_out,
+                'comment' => $application->comment,
+            ]);
+            foreach ($application->proposalBreaks as $proposalBreak) {
+                if ($proposalBreak->break_id) {
+                    $breakTime = $attendanceRecord->breaks->firstWhere('id', $proposalBreak->break_id);
+                    $breakTime->update([
+                        'break_in' => $proposalBreak->break_in,
+                        'break_out' => $proposalBreak->break_out ?? $breakTime->break_out,
+                    ]);
+                } else {
+                    $breakTime = $attendanceRecord->breaks()->create([
+                        'break_in' => $proposalBreak->break_in,
+                        'break_out' => $proposalBreak->break_out,
+                    ]);
+                    $proposalBreak->update(['break_id' => $breakTime->id]);
+                }
+            }
+            $application->update(['approval_status' => '承認済み']);
+        });
+
+        return redirect('/stamp_correction_request/approve/'.$application->id);
     }
 
     public function store(AttendanceRequest $request, $id)
