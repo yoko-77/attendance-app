@@ -56,6 +56,13 @@ class User extends Authenticatable
         return $this->hasMany(AttendanceRecord::class);
     }
 
+    /**
+     * 打刻画面のステータスのアクセサ（$user->attendance_status で使う）
+     * 今日の勤怠を見て、'勤務外'・'出勤中'・'休憩中'・'退勤済' のどれかを返す
+     * 今日の勤怠が無い→勤務外、退勤あり→退勤済、休憩戻が空の休憩あり→休憩中、それ以外→出勤中
+     *
+     * @return Attribute ステータスを出す設定（1回出したら、同じリクエストの間は使い回す）
+     */
     protected function attendanceStatus(): Attribute
     {
         return Attribute::make(

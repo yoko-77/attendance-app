@@ -36,6 +36,13 @@ class AttendanceRecord extends Model
         return $this->hasMany(BreakTime::class);
     }
 
+    /**
+     * 休憩合計のアクセサ（$attendanceRecord->total_break_time で使う）
+     * その日の休憩時間を合計して '01:00' の形で返す。休憩が0回なら '00:00'
+     * 休憩戻が空の休憩が1つでもあるときは null（画面は空欄）
+     *
+     * @return Attribute 休憩合計を出す設定（1回出したら、同じリクエストの間は使い回す）
+     */
     protected function totalBreakTime(): Attribute
     {
         return Attribute::make(
@@ -50,6 +57,13 @@ class AttendanceRecord extends Model
         )->shouldCache();
     }
 
+    /**
+     * 合計（勤務時間）のアクセサ（$attendanceRecord->total_time で使う）
+     * 退勤 − 出勤 − 休憩合計 を '08:00' の形で返す
+     * 退勤が空のとき、または休憩戻が空の休憩があるときは null（画面は空欄）
+     *
+     * @return Attribute 合計を出す設定（1回出したら、同じリクエストの間は使い回す）
+     */
     protected function totalTime(): Attribute
     {
         return Attribute::make(
@@ -65,6 +79,11 @@ class AttendanceRecord extends Model
         )->shouldCache();
     }
 
+    /**
+     * 休憩時間の合計を分で出す（totalBreakTime と totalTime の両方から使う）
+     *
+     * @return int|null 休憩の合計（分）。休憩戻が空の休憩が1つでもあるときは null
+     */
     private function breakMinutes(): ?int
     {
         if ($this->breaks->whereNull('break_out')->isNotEmpty()) {
