@@ -7,10 +7,18 @@ use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class AdminStaffAttendanceController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * 指定した日の勤怠一覧を表示する（管理者用）
+     * その日に勤怠がある人だけを出す
+     *
+     * @param  Request  $request  表示する日（?date=）が入ったリクエスト。無ければ今日
+     * @return View 日ごとの勤怠一覧の画面
+     */
+    public function index(Request $request): View
     {
         $date = $request->query('date')
             ? Carbon::parse($request->query('date'))->startOfDay()
@@ -26,14 +34,27 @@ class AdminStaffAttendanceController extends Controller
         return view('admin.admin-attendance-list', compact('date', 'previousDay', 'nextDay', 'users', 'attendanceRecords'));
     }
 
-    public function staffIndex()
+    /**
+     * 一般ユーザーの一覧を表示する（管理者は出さない）
+     *
+     * @return View スタッフ一覧の画面
+     */
+    public function staffIndex(): View
     {
         $users = User::where('admin_status', 0)->get();
 
         return view('admin.staff-list', compact('users'));
     }
 
-    public function staffAttendanceIndex(Request $request, $id)
+    /**
+     * 指定した一般ユーザーの、指定した月の勤怠一覧を表示する（管理者用）
+     * 勤怠が無い日も、日付だけの行を出す。管理者のidを指定したときは404
+     *
+     * @param  Request  $request  表示する月（?date=）が入ったリクエスト。無ければ今月
+     * @param  string  $id  勤怠を見たい一般ユーザーのid（URLの{id}）
+     * @return View スタッフ別勤怠一覧の画面
+     */
+    public function staffAttendanceIndex(Request $request, string $id): View
     {
         $user = User::where('admin_status', 0)->findOrFail($id);
 
