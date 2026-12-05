@@ -2,15 +2,18 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -86,5 +89,46 @@ class User extends Authenticatable
                 return '出勤中';
             },
         )->shouldCache();
+    }
+
+    /**
+     * このユーザーの、指定した月の全日分の勤怠の行を作る（一般の勤怠一覧・スタッフ別勤怠一覧・CSV出力で使用する）
+     * 勤怠が無い日は、日付だけで他は null の行になる
+     *
+     * @param  Carbon  $date  表示する月の1日
+     * @return Collection 1日1行の配列（id・date・clock_in・clock_out・total_break_time・total_time）
+     */
+    public function monthlyAttendanceRecords(Carbon $date): Collection
+    {
+        $attendanceRecords = $this->attendanceRecords()
+            ->with('breaks')
+            ->whereBetween('date', [$date->toDateString(), $date->copy()->endOfMonth()->toDateString()])
+            ->get()
+            ->keyBy('date');
+
+        return collect(CarbonPeriod::create($date, $date->copy()->endOfMonth())->toArray())
+            ->map(function ($currentDate) use ($attendanceRecords) {
+                $record = $attendanceRecords->get($currentDate->toDateString());
+
+                if ($record === null) {
+                    return [
+                        'id' => null,
+                        'date' => $currentDate->isoFormat('MM/DD(ddd)'),
+                        'clock_in' => null,
+                        'clock_out' => null,
+                        'total_break_time' => null,
+                        'total_time' => null,
+                    ];
+                }
+
+                return [
+                    'id' => $record->id,
+                    'date' => $currentDate->isoFormat('MM/DD(ddd)'),
+                    'clock_in' => Carbon::parse($record->clock_in)->format('H:i'),
+                    'clock_out' => $record->clock_out ? Carbon::parse($record->clock_out)->format('H:i') : null,
+                    'total_break_time' => $record->total_break_time,
+                    'total_time' => $record->total_time,
+                ];
+            });
     }
 }

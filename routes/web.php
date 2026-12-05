@@ -14,7 +14,7 @@ Route::view('/admin/login', 'admin.admin-login')->middleware('guest');
 Route::post('/admin/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest', 'throttle:login']);
 Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth');
 
-Route::controller(UserAttendanceController::class)->middleware(['auth', 'can:general'])->group(function () {
+Route::controller(UserAttendanceController::class)->middleware(['auth', 'verified', 'can:general'])->group(function () {
     Route::get('/attendance', 'create');
     Route::post('/attendance', 'store');
     Route::get('/attendance/list', 'index');

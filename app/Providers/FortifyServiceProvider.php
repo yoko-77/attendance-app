@@ -54,6 +54,9 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(function () {
             return view('user.register');
         });
+        Fortify::verifyEmailView(function () {
+            return view('auth.verify-email');
+        });
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::where('email', $request->email)->first();
 

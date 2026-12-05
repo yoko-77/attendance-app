@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceRecord;
 use App\Models\User;
 use Carbon\Carbon;
-use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -63,36 +62,7 @@ class AdminStaffAttendanceController extends Controller
             : now()->startOfMonth();
         $previousMonth = $date->copy()->subMonthNoOverflow()->toDateString();
         $nextMonth = $date->copy()->addMonthNoOverflow()->toDateString();
-
-        $attendanceRecords = $user->attendanceRecords()->with('breaks')
-            ->whereBetween('date', [$date->toDateString(), $date->copy()->endOfMonth()->toDateString()])
-            ->get()
-            ->keyBy('date');
-
-        $formattedAttendanceRecords = collect(CarbonPeriod::create($date, $date->copy()->endOfMonth())->toArray())
-            ->map(function ($currentDate) use ($attendanceRecords) {
-                $record = $attendanceRecords->get($currentDate->toDateString());
-
-                if ($record === null) {
-                    return [
-                        'id' => null,
-                        'date' => $currentDate->isoFormat('MM/DD(ddd)'),
-                        'clock_in' => null,
-                        'clock_out' => null,
-                        'total_break_time' => null,
-                        'total_time' => null,
-                    ];
-                }
-
-                return [
-                    'id' => $record->id,
-                    'date' => $currentDate->isoFormat('MM/DD(ddd)'),
-                    'clock_in' => Carbon::parse($record->clock_in)->format('H:i'),
-                    'clock_out' => $record->clock_out ? Carbon::parse($record->clock_out)->format('H:i') : null,
-                    'total_break_time' => $record->total_break_time,
-                    'total_time' => $record->total_time,
-                ];
-            });
+        $formattedAttendanceRecords = $user->monthlyAttendanceRecords($date);
 
         return view('admin.staff-attendance-list', compact('user', 'date', 'previousMonth', 'nextMonth', 'formattedAttendanceRecords'));
     }
