@@ -14,7 +14,7 @@ Route::view('/admin/login', 'admin.admin-login')->middleware('guest');
 Route::post('/admin/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest', 'throttle:login']);
 Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth');
 
-Route::controller(UserAttendanceController::class)->middleware(['auth', 'can:general'])->group(function () {
+Route::controller(UserAttendanceController::class)->middleware(['auth', 'verified', 'can:general'])->group(function () {
     Route::get('/attendance', 'create');
     Route::post('/attendance', 'store');
     Route::get('/attendance/list', 'index');
@@ -32,4 +32,5 @@ Route::controller(AdminStaffAttendanceController::class)->middleware(['auth', 'c
     Route::get('/admin/attendance/list', 'index');
     Route::get('/admin/staff/list', 'staffIndex');
     Route::get('/admin/attendance/staff/{id}', 'staffAttendanceIndex');
+    Route::post('/export', 'export');
 });
