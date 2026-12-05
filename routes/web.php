@@ -32,4 +32,5 @@ Route::controller(AdminStaffAttendanceController::class)->middleware(['auth', 'c
     Route::get('/admin/attendance/list', 'index');
     Route::get('/admin/staff/list', 'staffIndex');
     Route::get('/admin/attendance/staff/{id}', 'staffAttendanceIndex');
+    Route::post('/export', 'export');
 });
