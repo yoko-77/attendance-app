@@ -146,9 +146,9 @@ class AttendanceCorrectionTest extends TestCase
             'new_break_out' => [''],
         ]));
 
-        foreach ($this->user->applications as $application) {
+        $this->user->applications->each(function ($application) {
             $this->actingAs($this->admin)->post('/stamp_correction_request/approve/'.$application->id);
-        }
+        });
 
         $response = $this->actingAs($this->user)->get('/stamp_correction_request/list');
 

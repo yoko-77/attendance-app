@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,5 +80,68 @@ class UserAttendanceController extends Controller
         $formattedAttendanceRecords = Auth::user()->monthlyAttendanceRecords($date);
 
         return view('user.user-attendance-list', compact('date', 'previousMonth', 'nextMonth', 'formattedAttendanceRecords'));
+    }
+
+    /**
+     * ログイン中の人のマイ勤怠レポートを表示する
+     * 5か月前の1日〜当月の月末の勤怠を集計する（退勤・休憩戻が空の日は集計に入れない）
+     *
+     * @return View マイ勤怠レポートの画面（基本サマリー・月次推移・異常検知付き）
+     */
+    public function report(): View
+    {
+        $startDate = now()->startOfMonth()->subMonthsNoOverflow(5);
+        $endDate = now()->endOfMonth();
+        $attendanceRecords = Auth::user()->attendanceRecords()
+            ->with('breaks')
+            ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
+            ->get()
+            ->filter(function ($attendanceRecord) {
+                return $attendanceRecord->workMinutes() !== null;
+            });
+
+        $totalWorkMinutes = $attendanceRecords->sum(function ($attendanceRecord) {
+            return $attendanceRecord->workMinutes();
+        });
+        $summary = [
+            'total_work_minutes' => $totalWorkMinutes,
+            'total_overtime_minutes' => $attendanceRecords->sum(function ($attendanceRecord) {
+                return $attendanceRecord->overtimeMinutes();
+            }),
+            'avg_work_minutes' => $attendanceRecords->isEmpty() ? 0 : intdiv($totalWorkMinutes, $attendanceRecords->count()),
+        ];
+
+        $attendanceRecordsByMonth = $attendanceRecords->groupBy(function ($attendanceRecord) {
+            return Carbon::parse($attendanceRecord->date)->format('Y-m');
+        });
+        $monthlyTrend = collect(CarbonPeriod::create($startDate, '1 month', $endDate)->toArray())
+            ->map(function ($month) use ($attendanceRecordsByMonth) {
+                $monthAttendanceRecords = $attendanceRecordsByMonth->get($month->format('Y-m'), collect());
+
+                return [
+                    'month' => $month->format('Y-m'),
+                    'work_minutes' => $monthAttendanceRecords->sum(function ($attendanceRecord) {
+                        return $attendanceRecord->workMinutes();
+                    }),
+                    'overtime_minutes' => $monthAttendanceRecords->sum(function ($attendanceRecord) {
+                        return $attendanceRecord->overtimeMinutes();
+                    }),
+                ];
+            });
+
+        $currentMonthAttendanceRecords = $attendanceRecordsByMonth->get(now()->format('Y-m'), collect());
+        $anomalies = [
+            'late_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
+                return Carbon::parse($attendanceRecord->clock_in)->gt(Carbon::parse('09:00'));
+            })->count(),
+            'early_leave_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
+                return Carbon::parse($attendanceRecord->clock_out)->lt(Carbon::parse('18:00'));
+            })->count(),
+            'long_work_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
+                return $attendanceRecord->workMinutes() > 600;
+            })->count(),
+        ];
+
+        return view('reports.index', compact('summary', 'monthlyTrend', 'anomalies'));
     }
 }
