@@ -19,6 +19,9 @@ Route::controller(UserAttendanceController::class)->middleware(['auth', 'verifie
     Route::post('/attendance', 'store');
     Route::get('/attendance/list', 'index');
 });
+Route::controller(UserAttendanceController::class)->middleware(['auth', 'can:general'])->group(function () {
+    Route::get('/attendance/report', 'report');
+});
 
 Route::controller(ApplicationDetailController::class)->middleware('auth')->group(function () {
     Route::get('/attendance/{id}', 'show');

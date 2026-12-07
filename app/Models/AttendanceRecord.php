@@ -68,11 +68,10 @@ class AttendanceRecord extends Model
     {
         return Attribute::make(
             get: function () {
-                $breakMinutes = $this->breakMinutes();
-                if ($this->clock_out === null || $breakMinutes === null) {
+                $workMinutes = $this->workMinutes();
+                if ($workMinutes === null) {
                     return null;
                 }
-                $workMinutes = Carbon::parse($this->clock_in)->diffInMinutes(Carbon::parse($this->clock_out)) - $breakMinutes;
 
                 return gmdate('H:i', $workMinutes * 60);
             },
@@ -80,7 +79,39 @@ class AttendanceRecord extends Model
     }
 
     /**
-     * 休憩時間の合計を分で出す（totalBreakTime と totalTime の両方から使う）
+     * その日の労働時間を分で出す（合計のアクセサとマイ勤怠レポートで使う）
+     * 退勤 − 出勤 − 休憩合計
+     *
+     * @return int|null 労働時間（分）。退勤が空、または休憩戻が空の休憩があるときは null
+     */
+    public function workMinutes(): ?int
+    {
+        $breakMinutes = $this->breakMinutes();
+        if ($this->clock_out === null || $breakMinutes === null) {
+            return null;
+        }
+
+        return Carbon::parse($this->clock_in)->diffInMinutes(Carbon::parse($this->clock_out)) - $breakMinutes;
+    }
+
+    /**
+     * その日の残業時間を分で出す（マイ勤怠レポートで使う）
+     * 労働時間のうち、1日8時間（480分）を超えた分
+     *
+     * @return int|null 残業時間（分）。8時間以下なら0。労働時間が出せない日は null
+     */
+    public function overtimeMinutes(): ?int
+    {
+        $workMinutes = $this->workMinutes();
+        if ($workMinutes === null) {
+            return null;
+        }
+
+        return max($workMinutes - 480, 0);
+    }
+
+    /**
+     * 休憩時間の合計を分で出す（totalBreakTime と workMinutes の両方から使う）
      *
      * @return int|null 休憩の合計（分）。休憩戻が空の休憩が1つでもあるときは null
      */
