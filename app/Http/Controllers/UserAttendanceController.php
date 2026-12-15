@@ -11,6 +11,14 @@ use Illuminate\View\View;
 
 class UserAttendanceController extends Controller
 {
+    const REPORT_MONTHS = 6;
+
+    const WORK_START_TIME = '09:00';
+
+    const WORK_END_TIME = '18:00';
+
+    const LONG_WORK_MINUTES = 600;
+
     /**
      * 打刻画面を表示する
      *
@@ -90,7 +98,7 @@ class UserAttendanceController extends Controller
      */
     public function report(): View
     {
-        $startDate = now()->startOfMonth()->subMonthsNoOverflow(5);
+        $startDate = now()->startOfMonth()->subMonthsNoOverflow(self::REPORT_MONTHS - 1);
         $endDate = now()->endOfMonth();
         $attendanceRecords = Auth::user()->attendanceRecords()
             ->with('breaks')
@@ -132,13 +140,13 @@ class UserAttendanceController extends Controller
         $currentMonthAttendanceRecords = $attendanceRecordsByMonth->get(now()->format('Y-m'), collect());
         $anomalies = [
             'late_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
-                return Carbon::parse($attendanceRecord->clock_in)->gt(Carbon::parse('09:00'));
+                return Carbon::parse($attendanceRecord->clock_in)->gt(Carbon::parse(self::WORK_START_TIME));
             })->count(),
             'early_leave_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
-                return Carbon::parse($attendanceRecord->clock_out)->lt(Carbon::parse('18:00'));
+                return Carbon::parse($attendanceRecord->clock_out)->lt(Carbon::parse(self::WORK_END_TIME));
             })->count(),
             'long_work_count' => $currentMonthAttendanceRecords->filter(function ($attendanceRecord) {
-                return $attendanceRecord->workMinutes() > 600;
+                return $attendanceRecord->workMinutes() > self::LONG_WORK_MINUTES;
             })->count(),
         ];
 

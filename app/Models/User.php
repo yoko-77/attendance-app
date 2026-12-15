@@ -108,9 +108,9 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return collect(CarbonPeriod::create($date, $date->copy()->endOfMonth())->toArray())
             ->map(function ($currentDate) use ($attendanceRecords) {
-                $record = $attendanceRecords->get($currentDate->toDateString());
+                $attendanceRecord = $attendanceRecords->get($currentDate->toDateString());
 
-                if ($record === null) {
+                if ($attendanceRecord === null) {
                     return [
                         'id' => null,
                         'date' => $currentDate->isoFormat('MM/DD(ddd)'),
@@ -122,12 +122,12 @@ class User extends Authenticatable implements MustVerifyEmail
                 }
 
                 return [
-                    'id' => $record->id,
+                    'id' => $attendanceRecord->id,
                     'date' => $currentDate->isoFormat('MM/DD(ddd)'),
-                    'clock_in' => Carbon::parse($record->clock_in)->format('H:i'),
-                    'clock_out' => $record->clock_out ? Carbon::parse($record->clock_out)->format('H:i') : null,
-                    'total_break_time' => $record->total_break_time,
-                    'total_time' => $record->total_time,
+                    'clock_in' => Carbon::parse($attendanceRecord->clock_in)->format('H:i'),
+                    'clock_out' => $attendanceRecord->clock_out ? Carbon::parse($attendanceRecord->clock_out)->format('H:i') : null,
+                    'total_break_time' => $attendanceRecord->total_break_time,
+                    'total_time' => $attendanceRecord->total_time,
                 ];
             });
     }
