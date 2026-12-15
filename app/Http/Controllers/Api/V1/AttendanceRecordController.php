@@ -15,6 +15,8 @@ use Illuminate\Http\Response;
 
 class AttendanceRecordController extends Controller
 {
+    const DEFAULT_PER_PAGE = 20;
+
     /**
      * 勤怠の一覧を返す（ログインしていなくても見られる）
      * URLに user_id・date・month が付いていたら、その条件に合う勤怠だけにする
@@ -38,7 +40,7 @@ class AttendanceRecordController extends Controller
             })
             ->latest('date')
             ->latest('id')
-            ->paginate($request->input('per_page') ?? 20)
+            ->paginate($request->input('per_page') ?? self::DEFAULT_PER_PAGE)
             ->withQueryString();
 
         return AttendanceRecordResource::collection($attendanceRecords);

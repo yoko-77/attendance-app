@@ -13,6 +13,8 @@ class AttendanceRecord extends Model
 {
     use HasFactory;
 
+    const REGULAR_WORK_MINUTES = 480;
+
     protected $fillable = [
         'user_id',
         'date',
@@ -107,7 +109,7 @@ class AttendanceRecord extends Model
             return null;
         }
 
-        return max($workMinutes - 480, 0);
+        return max($workMinutes - self::REGULAR_WORK_MINUTES, 0);
     }
 
     /**

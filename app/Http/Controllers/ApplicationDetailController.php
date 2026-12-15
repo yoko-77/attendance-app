@@ -29,6 +29,7 @@ class ApplicationDetailController extends Controller
 
             return view('admin.admin-application-list', compact('applications'));
         }
+
         $user = Auth::user();
         $applications = $user->applications()
             ->orderBy('application_date', 'desc')
@@ -249,6 +250,7 @@ class ApplicationDetailController extends Controller
 
             return redirect('/attendance/'.$attendanceRecord->id);
         }
+
         $user = Auth::user();
         $attendanceRecord = $user->attendanceRecords()->with('breaks')->findOrFail($id);
 

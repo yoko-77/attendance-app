@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BreakTime extends Model
 {
@@ -17,9 +16,4 @@ class BreakTime extends Model
         'break_in',
         'break_out',
     ];
-
-    public function attendanceRecord(): BelongsTo
-    {
-        return $this->belongsTo(AttendanceRecord::class);
-    }
 }
